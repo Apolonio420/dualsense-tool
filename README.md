@@ -10,7 +10,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="DualSense Tool main window" width="860">
+  <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="DualSense Tool in 20 seconds" width="860"></a><br>
+  <sub><a href="docs/demo.mp4">Watch with sound (MP4, 20 s)</a></sub>
 </p>
 
 > **Español:** herramienta libre para usar el joystick DualSense de PS5 en Windows: juegos de Xbox / Game Pass, gatillos adaptativos, luces y vibración por juego. La interfaz está en castellano. Ver [Guía rápida en español](#guía-rápida-en-español).
@@ -24,6 +25,10 @@
 - **"I don't trust the closed-source tools."** This is open source (MIT), small and auditable. No telemetry, no network access.
 
 ## Features
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="DualSense Tool main window" width="860">
+</p>
 
 - Live view of the controller: buttons, sticks, trigger pressure, light bar and player LEDs.
 - **Per-game profiles** that switch automatically based on the game in the foreground.
