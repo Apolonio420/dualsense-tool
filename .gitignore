@@ -488,3 +488,5 @@ memory/
 # Publicaciones locales
 artifacts/
 
+# Videos de lanzamiento (brag)
+brag-output*/
