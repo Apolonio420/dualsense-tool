@@ -7,12 +7,36 @@
 //   Triangulo-> gatillos libres
 //   Options  -> salir
 
-using var pad = DualSenseDevice.OpenFirstUsb();
+if (System.Diagnostics.Process.GetProcessesByName("DualSenseTool").Length > 0)
+    Console.WriteLine("Aviso: la app DualSense Tool esta abierta y tambien le escribe al joystick. Para probar sin interferencias, cerrala desde la bandeja.");
+
+var pad = DualSenseDevice.OpenFirstUsb();
 if (pad is null)
 {
     Console.WriteLine("No encontre un DualSense por USB.");
     Console.WriteLine("Si esta conectado, puede que HidHide lo este ocultando: agrega esta app a su lista de permitidas.");
     return 1;
+}
+
+// Lectura que sobrevive a un corte: si el joystick se desconecta (cable, puerto USB, otro
+// programa que lo resetea), avisa y espera a que vuelva en vez de cerrarse con error.
+DualSenseState? Read()
+{
+    try
+    {
+        return pad.ReadState();
+    }
+    catch (IOException)
+    {
+        Console.WriteLine();
+        Console.WriteLine("Se perdio la conexion con el joystick. Esperando que vuelva...");
+        try { pad.Dispose(); } catch { /* ya no esta */ }
+        DualSenseDevice? again;
+        while ((again = DualSenseDevice.OpenFirstUsb()) is null) Thread.Sleep(1000);
+        pad = again;
+        Console.WriteLine("Joystick reconectado.");
+        return null;
+    }
 }
 
 if (args.Contains("--check"))
@@ -22,6 +46,7 @@ if (args.Contains("--check"))
     Console.WriteLine(first is null ? "Conectado, pero no llego ningun reporte de entrada." : $"Lectura OK: {first}");
     pad.SetLightbar(0, 255, 0);
     Console.WriteLine("Escritura OK: barra de luz en verde.");
+    pad.Dispose();
     return first is null ? 2 : 0;
 }
 
@@ -32,17 +57,27 @@ if (args.Contains("--bridge"))
     int seconds = args.SkipWhile(a => a != "--seconds").Skip(1).Select(int.Parse).FirstOrDefault();
     var until = seconds > 0 ? DateTime.Now.AddSeconds(seconds) : DateTime.MaxValue;
 
-    using var bridge = new VirtualXboxBridge(pad);
+    var bridge = new VirtualXboxBridge(pad);
     pad.SetLightbar(255, 140, 0);
     Console.WriteLine("Control virtual de Xbox 360 conectado. Mantene PS + Options para salir.");
 
     while (DateTime.Now < until)
     {
-        var st = pad.ReadState();
+        var current = pad;
+        var st = Read();
+        if (!ReferenceEquals(current, pad))
+        {
+            // Reconectado: el control virtual tiene que mandarle la vibracion al joystick nuevo
+            bridge.Dispose();
+            bridge = new VirtualXboxBridge(pad);
+            pad.SetLightbar(255, 140, 0);
+        }
         if (st is null) continue;
         if (st.Value.IsPressed(DualSenseButtons.PS | DualSenseButtons.Options)) break;
         bridge.Update(st.Value);
     }
+    bridge.Dispose();
+    pad.Dispose();
     Console.WriteLine("Control virtual desconectado.");
     return 0;
 }
@@ -54,7 +89,7 @@ DateTime lastStatus = DateTime.MinValue;
 
 while (true)
 {
-    var state = pad.ReadState();
+    var state = Read();
     if (state is null) continue;
     var s = state.Value;
 
@@ -95,6 +130,7 @@ while (true)
     }
 }
 
+pad.Dispose(); // deja los gatillos libres
 Console.WriteLine();
 Console.WriteLine("Listo, gatillos liberados.");
 return 0;
