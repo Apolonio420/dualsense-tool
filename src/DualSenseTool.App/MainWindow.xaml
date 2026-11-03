@@ -1,0 +1,410 @@
+<Window x:Class="DualSenseTool.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DualSenseTool.App"
+        Title="DualSense Tool" Icon="Assets/app.ico" Width="1340" Height="820" MinWidth="1120" MinHeight="680"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="{StaticResource Body}" FontSize="13"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <local:RgbBrushConverter x:Key="Rgb"/>
+
+        <!-- Base de los botones dibujados en el control -->
+        <SolidColorBrush x:Key="PadButton" Color="#262A35"/>
+        <SolidColorBrush x:Key="PadSymbol" Color="#A3A9BB"/>
+
+        <!-- LED de jugador como punto encendible -->
+        <Style x:Key="LedDot" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border Width="34" Height="34" CornerRadius="4" Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                            <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource Line}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Text}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Fila "rotulo / slider / valor" -->
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RowValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Display}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Textura de fondo: grilla de marcas geometricas finas (sin simbolos de marca registrada) -->
+        <DrawingBrush x:Key="GripTexture" TileMode="Tile" Viewport="0,0,46,46" ViewportUnits="Absolute" Opacity="0.05">
+            <DrawingBrush.Drawing>
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen><Pen Brush="#C9CEDD" Thickness="1"/></GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <PathGeometry Figures="M 6,9 L 12,9 M 9,6 L 9,12"/>
+                            <EllipseGeometry Center="32,32" RadiusX="1.5" RadiusY="1.5"/>
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260"/>
+            <ColumnDefinition/>
+            <ColumnDefinition Width="400"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ Riel izquierdo: marca, modo automatico y perfiles ============ -->
+        <DockPanel Grid.Column="0" Background="{StaticResource Rail}">
+            <StackPanel DockPanel.Dock="Top" Margin="24,28,24,0">
+                <TextBlock FontFamily="{StaticResource Display}" FontSize="24" FontWeight="Bold" Text="DUALSENSE"/>
+                <TextBlock FontFamily="{StaticResource Display}" FontSize="13" Foreground="{DynamicResource Accent}" Text="herramienta propia" Margin="1,-2,0,0"/>
+
+                <CheckBox x:Name="AutoSwitchBox" Style="{StaticResource Switch}" IsChecked="True" Margin="0,32,0,0"
+                          Checked="OnAutoSwitchChanged" Unchecked="OnAutoSwitchChanged">
+                    <StackPanel>
+                        <TextBlock Text="Perfil automatico" FontFamily="{StaticResource Display}" FontSize="14"/>
+                        <TextBlock Text="Segun el juego que tengas abierto" Foreground="{StaticResource Faint}" FontSize="11"/>
+                    </StackPanel>
+                </CheckBox>
+
+                <TextBlock Style="{StaticResource Eyebrow}" Text="PERFILES" Margin="0,30,0,8"/>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="16,8,16,20">
+                <Rectangle Height="1" Fill="{StaticResource Line}" Margin="8,0,8,10"/>
+                <Button Style="{StaticResource Ghost}" Content="+  Perfil nuevo" Click="OnNewProfile" HorizontalAlignment="Left"/>
+                <Button x:Name="AddGameButton" Style="{StaticResource Ghost}" Content="+  Agregar juego investigado" Click="OnAddGame" HorizontalAlignment="Left"/>
+                <Button x:Name="DeleteButton" Style="{StaticResource Ghost}" Content="Borrar perfil" Click="OnDeleteProfile" HorizontalAlignment="Left"/>
+            </StackPanel>
+
+            <ListBox x:Name="ProfileList" Background="Transparent" Foreground="{StaticResource Text}" BorderThickness="0" Margin="12,0" AlternationCount="100000"
+                     ItemContainerStyle="{StaticResource ProfileItem}" SelectionChanged="OnProfileSelected"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Ellipse Width="8" Height="8" Margin="0,6,12,0" VerticalAlignment="Top">
+                                <Ellipse.Fill>
+                                    <MultiBinding Converter="{StaticResource Rgb}">
+                                        <Binding Path="Red"/><Binding Path="Green"/><Binding Path="Blue"/>
+                                    </MultiBinding>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Display}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock FontSize="11" Foreground="{StaticResource Faint}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding Executables}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Executables}" Value="">
+                                                    <Setter Property="Text" Value="Sin juego asignado"/>
+                                                </DataTrigger>
+                                                <!-- El primero es el general -->
+                                                <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="0">
+                                                    <Setter Property="Text" Value="Todos los demas juegos"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- ============ Centro: el control en vivo ============ -->
+        <!-- Fondo del mismo azul noche que el render, asi la foto no muestra su recuadro -->
+        <Grid Grid.Column="1" Background="#0E121D">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Textura de simbolos solo en los bordes; el centro queda limpio para el control -->
+            <Rectangle Grid.RowSpan="3" Fill="{StaticResource GripTexture}" IsHitTestVisible="False">
+                <Rectangle.OpacityMask>
+                    <RadialGradientBrush RadiusX="0.75" RadiusY="0.7">
+                        <GradientStop Color="#00000000" Offset="0.45"/>
+                        <GradientStop Color="#FF000000" Offset="1"/>
+                    </RadialGradientBrush>
+                </Rectangle.OpacityMask>
+            </Rectangle>
+
+            <!-- Encabezado: que perfil se edita y estado del joystick -->
+            <Grid Margin="36,28,36,0">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel x:Name="HeaderTitle" Margin="0,0,24,0">
+                    <TextBlock Style="{StaticResource Eyebrow}" Text="EDITANDO"/>
+                    <TextBlock Style="{StaticResource Title}" FontSize="30" Text="{Binding Name}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Top" Orientation="Horizontal" Margin="0,2,0,0">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,24,0">
+                        <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{StaticResource Bad}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="StatusText" Text="Buscando joystick" FontFamily="{StaticResource Display}" FontSize="14"/>
+                    </StackPanel>
+                    <!-- Bateria dibujada: el relleno se escala con el porcentaje -->
+                    <Grid VerticalAlignment="Center" Margin="0,0,8,0">
+                        <Border Width="26" Height="12" CornerRadius="2" BorderBrush="{StaticResource Muted}" BorderThickness="1.5" Padding="2">
+                            <Border x:Name="BatteryFill" CornerRadius="1" Background="{StaticResource Text}" HorizontalAlignment="Left" Width="0"/>
+                        </Border>
+                        <Rectangle Width="2" Height="5" Fill="{StaticResource Muted}" HorizontalAlignment="Right" Margin="0,0,-3,0"/>
+                    </Grid>
+                    <TextBlock x:Name="BatteryText" Text="-" FontFamily="{StaticResource Display}" FontSize="14"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Render del control (Assets/pad-hero.jpg, 1376x768) con capas encima que reaccionan en vivo.
+                 Las coordenadas de cada capa estan medidas sobre el render. -->
+            <!-- Marco recortado al control (x 158-1218, y 40-720 del render) para que ocupe mas lugar -->
+            <Viewbox Grid.Row="1" Margin="12,0,12,0" Stretch="Uniform">
+                <Canvas Width="1060" Height="680" ClipToBounds="True">
+                <Canvas x:Name="Pad" Width="1376" Height="768" Opacity="0" Canvas.Left="-158" Canvas.Top="-40">
+                    <Canvas.RenderTransform><TranslateTransform x:Name="PadShift" Y="18"/></Canvas.RenderTransform>
+
+                    <!-- El render se funde con el fondo en los bordes -->
+                    <Image Source="Assets/pad-hero.jpg" Width="1376" Height="768" RenderOptions.BitmapScalingMode="HighQuality">
+                        <Image.OpacityMask>
+                            <RadialGradientBrush RadiusX="0.56" RadiusY="0.62" Center="0.5,0.47" GradientOrigin="0.5,0.47">
+                                <GradientStop Color="#FF000000" Offset="0.82"/>
+                                <GradientStop Color="#00000000" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Image.OpacityMask>
+                    </Image>
+
+                    <!-- Barra de luz: dos franjas a los lados del touchpad, con el color del perfil -->
+                    <Path x:Name="LightLeft" Data="M 486,150 C 492,220 504,290 524,334" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.95">
+                        <Path.Effect><DropShadowEffect x:Name="GlowLeft" ShadowDepth="0" BlurRadius="34" Opacity="1"/></Path.Effect>
+                    </Path>
+                    <Path x:Name="LightRight" Data="M 900,150 C 894,220 882,290 862,334" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.95">
+                        <Path.Effect><DropShadowEffect x:Name="GlowRight" ShadowDepth="0" BlurRadius="34" Opacity="1"/></Path.Effect>
+                    </Path>
+
+                    <!-- Zonas clicables y de brillo. Base transparente; al apretar toman el acento. -->
+                    <Path x:Name="Touchpad" Cursor="Hand" ToolTip="Luces: clic para editar" Fill="Transparent" Opacity="0.35"
+                          Data="M 488,122 L 898,122 C 904,122 906,128 905,134 L 866,326 C 863,336 856,340 846,340 L 540,340 C 530,340 523,336 520,326 L 481,134 C 480,128 482,122 488,122 Z"/>
+
+                    <Path x:Name="L2Shape" Cursor="Hand" ToolTip="L2: clic para editar" Opacity="0.85"
+                          Data="M 318,74 C 330,66 400,62 428,70 C 434,72 437,78 437,86 L 437,100 L 300,100 C 302,88 308,80 318,74 Z"/>
+                    <Path x:Name="R2Shape" Cursor="Hand" ToolTip="R2: clic para editar" Opacity="0.85"
+                          Data="M 1058,74 C 1046,66 976,62 948,70 C 942,72 939,78 939,86 L 939,100 L 1076,100 C 1074,88 1068,80 1058,74 Z"/>
+                    <Path x:Name="L1Shape" Cursor="Hand" Fill="Transparent" Opacity="0.85"
+                          Data="M 300,104 L 437,104 L 437,126 C 437,134 432,138 424,138 L 306,138 C 298,138 293,132 294,124 Z"/>
+                    <Path x:Name="R1Shape" Cursor="Hand" Fill="Transparent" Opacity="0.85"
+                          Data="M 1076,104 L 939,104 L 939,126 C 939,134 944,138 952,138 L 1070,138 C 1078,138 1083,132 1082,124 Z"/>
+
+                    <Path x:Name="BtnCreate" Fill="Transparent" Opacity="0.8"><Path.Data><EllipseGeometry Center="444,190" RadiusX="11" RadiusY="20"/></Path.Data></Path>
+                    <Path x:Name="BtnOptions" Fill="Transparent" Opacity="0.8"><Path.Data><EllipseGeometry Center="931,190" RadiusX="11" RadiusY="20"/></Path.Data></Path>
+
+                    <Path x:Name="DUp" Fill="Transparent" Opacity="0.7" Data="M 336,216 L 386,216 C 390,216 392,219 392,223 L 392,262 L 361,288 L 330,262 L 330,223 C 330,219 332,216 336,216 Z"/>
+                    <Path x:Name="DDown" Fill="Transparent" Opacity="0.7" Data="M 336,386 L 386,386 C 390,386 392,383 392,379 L 392,340 L 361,314 L 330,340 L 330,379 C 330,383 332,386 336,386 Z"/>
+                    <Path x:Name="DLeft" Fill="Transparent" Opacity="0.7" Data="M 274,276 L 274,326 C 274,330 277,332 281,332 L 320,332 L 346,301 L 320,270 L 281,270 C 277,270 274,272 274,276 Z"/>
+                    <Path x:Name="DRight" Fill="Transparent" Opacity="0.7" Data="M 448,276 L 448,326 C 448,330 445,332 441,332 L 402,332 L 376,301 L 402,270 L 441,270 C 445,270 448,272 448,276 Z"/>
+
+                    <Path x:Name="FaceTri" Fill="Transparent" Opacity="0.7"><Path.Data><EllipseGeometry Center="1012,226" RadiusX="34" RadiusY="34"/></Path.Data></Path>
+                    <Path x:Name="FaceSqu" Fill="Transparent" Opacity="0.7"><Path.Data><EllipseGeometry Center="937,300" RadiusX="34" RadiusY="34"/></Path.Data></Path>
+                    <Path x:Name="FaceCir" Fill="Transparent" Opacity="0.7"><Path.Data><EllipseGeometry Center="1088,300" RadiusX="34" RadiusY="34"/></Path.Data></Path>
+                    <Path x:Name="FaceCro" Fill="Transparent" Opacity="0.7"><Path.Data><EllipseGeometry Center="1012,374" RadiusX="34" RadiusY="34"/></Path.Data></Path>
+
+                    <Path x:Name="BtnPS" Fill="Transparent" Opacity="0.75"><Path.Data><EllipseGeometry Center="688,427" RadiusX="18" RadiusY="18"/></Path.Data></Path>
+                    <Path x:Name="BtnMute" Fill="Transparent" Opacity="0.85" Data="M 668,479 L 708,479 C 714,479 714,490 708,490 L 668,490 C 662,490 662,479 668,479 Z"/>
+
+                    <!-- LEDs de jugador, entre el touchpad y la rejilla del parlante -->
+                    <Ellipse x:Name="Led1" Canvas.Left="664" Canvas.Top="347" Width="6" Height="6"/>
+                    <Ellipse x:Name="Led2" Canvas.Left="675" Canvas.Top="347" Width="6" Height="6"/>
+                    <Ellipse x:Name="Led3" Canvas.Left="686" Canvas.Top="347" Width="6" Height="6"/>
+                    <Ellipse x:Name="Led4" Canvas.Left="697" Canvas.Top="347" Width="6" Height="6"/>
+                    <Ellipse x:Name="Led5" Canvas.Left="708" Canvas.Top="347" Width="6" Height="6"/>
+
+                    <!-- Sticks: aro que se ilumina con L3/R3 y un punto que sigue la direccion del stick -->
+                    <Path x:Name="LStickCap" Fill="Transparent" Opacity="0.45"><Path.Data><EllipseGeometry Center="521,442" RadiusX="62" RadiusY="62"/></Path.Data></Path>
+                    <Path x:Name="RStickCap" Fill="Transparent" Opacity="0.45"><Path.Data><EllipseGeometry Center="852,442" RadiusX="62" RadiusY="62"/></Path.Data></Path>
+                    <Ellipse x:Name="LStickDot" Canvas.Left="512" Canvas.Top="433" Width="18" Height="18" Fill="{DynamicResource Accent}">
+                        <Ellipse.RenderTransform><TranslateTransform x:Name="LStickMove"/></Ellipse.RenderTransform>
+                        <Ellipse.Effect><DropShadowEffect ShadowDepth="0" BlurRadius="16" Color="White" Opacity="0.6"/></Ellipse.Effect>
+                    </Ellipse>
+                    <Ellipse x:Name="RStickDot" Canvas.Left="843" Canvas.Top="433" Width="18" Height="18" Fill="{DynamicResource Accent}">
+                        <Ellipse.RenderTransform><TranslateTransform x:Name="RStickMove"/></Ellipse.RenderTransform>
+                        <Ellipse.Effect><DropShadowEffect ShadowDepth="0" BlurRadius="16" Color="White" Opacity="0.6"/></Ellipse.Effect>
+                    </Ellipse>
+                </Canvas>
+                </Canvas>
+            </Viewbox>
+
+            <!-- Pie: que esta pasando ahora y guardar -->
+            <Grid Grid.Row="2" Margin="36,0,36,26">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                    <TextBlock x:Name="LiveText" Text="-" FontFamily="{StaticResource Display}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="SavedText" Foreground="{StaticResource Faint}" FontSize="11" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="ErrorText" Foreground="{StaticResource Bad}" FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource Primary}" Content="Guardar" Click="OnSave" VerticalAlignment="Center"/>
+            </Grid>
+        </Grid>
+
+        <!-- ============ Editor derecho ============ -->
+        <DockPanel Grid.Column="2" Background="{StaticResource Rail}">
+            <Border DockPanel.Dock="Top" Margin="28,28,28,0" Background="{StaticResource Surface}" CornerRadius="6" Padding="3">
+                <UniformGrid Rows="1">
+                    <RadioButton x:Name="TabTriggers" Style="{StaticResource Segment}" GroupName="tabs" Content="Gatillos" IsChecked="True" Checked="OnTabChanged"/>
+                    <RadioButton x:Name="TabLights" Style="{StaticResource Segment}" GroupName="tabs" Content="Luces" Checked="OnTabChanged"/>
+                    <RadioButton x:Name="TabGame" Style="{StaticResource Segment}" GroupName="tabs" Content="Juego" Checked="OnTabChanged"/>
+                </UniformGrid>
+            </Border>
+
+            <ScrollViewer x:Name="Editor" VerticalScrollBarVisibility="Auto" Padding="28,24,28,28">
+                <Grid>
+                    <!-- Pestana: Gatillos -->
+                    <StackPanel x:Name="PanelTriggers">
+                        <Grid Margin="0,0,0,22">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <RadioButton x:Name="EditL2" Style="{StaticResource ModeChip}" GroupName="side" IsChecked="True" Checked="OnTriggerSideChanged" Margin="0" Padding="14,10">
+                                <StackPanel>
+                                    <TextBlock Text="L2" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="L2Summary" Text="-" FontSize="11" Foreground="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="EditR2" Grid.Column="2" Style="{StaticResource ModeChip}" GroupName="side" Checked="OnTriggerSideChanged" Margin="0" Padding="14,10">
+                                <StackPanel>
+                                    <TextBlock Text="R2" FontFamily="{StaticResource Display}" FontSize="20" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="R2Summary" Text="-" FontSize="11" Foreground="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </RadioButton>
+                        </Grid>
+
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="EFECTO"/>
+                        <WrapPanel x:Name="ModeChips" Margin="0,0,0,16">
+                            <RadioButton Style="{StaticResource ModeChip}" GroupName="mode" Tag="Libre" Content="Libre" Checked="OnModeChip"/>
+                            <RadioButton Style="{StaticResource ModeChip}" GroupName="mode" Tag="Resistencia" Content="Resistencia" Checked="OnModeChip"/>
+                            <RadioButton Style="{StaticResource ModeChip}" GroupName="mode" Tag="Arco" Content="Arco" Checked="OnModeChip"/>
+                            <RadioButton Style="{StaticResource ModeChip}" GroupName="mode" Tag="Arma" Content="Arma" Checked="OnModeChip"/>
+                            <RadioButton Style="{StaticResource ModeChip}" GroupName="mode" Tag="Vibracion" Content="Vibracion" Checked="OnModeChip"/>
+                        </WrapPanel>
+
+                        <!-- Mapa de fuerza: 10 zonas del recorrido; la linea es hasta donde estas apretando -->
+                        <Border Background="{StaticResource Bg}" CornerRadius="6" Padding="16,16,16,10" Margin="0,0,0,6">
+                            <StackPanel>
+                                <Canvas x:Name="ZoneMap" Height="84" ClipToBounds="True"/>
+                                <Grid Margin="0,8,0,0">
+                                    <TextBlock Text="suelto" FontSize="11" Foreground="{StaticResource Faint}"/>
+                                    <TextBlock Text="a fondo" FontSize="11" Foreground="{StaticResource Faint}" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="ModeHint" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,0,0,20"/>
+
+                        <StackPanel x:Name="TriggerSliders">
+                            <Grid Margin="0,0,0,12" Visibility="{Binding UsesStrength, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Empieza"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="9" Value="{Binding Start}"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource RowValue}" Text="{Binding Start}"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,12" Visibility="{Binding UsesEnd, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Termina"/>
+                                <Slider Grid.Column="1" Minimum="1" Maximum="9" Value="{Binding End}"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource RowValue}" Text="{Binding End}"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,12" Visibility="{Binding UsesStrength, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Fuerza"/>
+                                <Slider Grid.Column="1" Minimum="1" Maximum="8" Value="{Binding Strength}"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource RowValue}" Text="{Binding Strength}"/>
+                            </Grid>
+                            <Grid Visibility="{Binding UsesFrequency, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Frecuencia"/>
+                                <Slider Grid.Column="1" Minimum="1" Maximum="80" Value="{Binding Frequency}"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource RowValue}" Text="{Binding Frequency}"/>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Pestana: Luces -->
+                    <StackPanel x:Name="PanelLights" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="BARRA DE LUZ"/>
+                        <WrapPanel x:Name="Presets" Margin="0,0,0,18"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Rojo"/>
+                            <Slider Grid.Column="1" Maximum="255" Value="{Binding Red}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource RowValue}" Text="{Binding Red}"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Verde"/>
+                            <Slider Grid.Column="1" Maximum="255" Value="{Binding Green}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource RowValue}" Text="{Binding Green}"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,28">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Azul"/>
+                            <Slider Grid.Column="1" Maximum="255" Value="{Binding Blue}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource RowValue}" Text="{Binding Blue}"/>
+                        </Grid>
+
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="LEDS DE JUGADOR"/>
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox Style="{StaticResource LedDot}" IsChecked="{Binding Led1}"/>
+                            <CheckBox Style="{StaticResource LedDot}" IsChecked="{Binding Led2}"/>
+                            <CheckBox Style="{StaticResource LedDot}" IsChecked="{Binding Led3}"/>
+                            <CheckBox Style="{StaticResource LedDot}" IsChecked="{Binding Led4}"/>
+                            <CheckBox Style="{StaticResource LedDot}" IsChecked="{Binding Led5}" Margin="0"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Pestana: Juego -->
+                    <StackPanel x:Name="PanelGame" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="NOMBRE"/>
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,20"/>
+
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="EJECUTABLES"/>
+                        <TextBox x:Name="ExecutablesBox" Text="{Binding Executables, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"/>
+                        <DockPanel Margin="0,6,0,24">
+                            <Button x:Name="UseLastGameButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Click="OnUseLastGame" Content="Usar el ultimo juego"/>
+                            <TextBlock x:Name="ExecutablesHint" FontSize="11" Foreground="{StaticResource Faint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Text="Separados por coma, sin .exe"/>
+                        </DockPanel>
+
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding VirtualXbox}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Control de Xbox virtual" FontFamily="{StaticResource Display}" FontSize="14"/>
+                                <TextBlock Text="Para juegos que no reconocen el DualSense" Foreground="{StaticResource Faint}" FontSize="11"/>
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding RumbleToTriggers}" Margin="0,0,0,26">
+                            <StackPanel>
+                                <TextBlock Text="Vibracion en los gatillos" FontFamily="{StaticResource Display}" FontSize="14"/>
+                                <TextBlock Text="Lo que vibra el juego tambien se siente en L2 y R2" Foreground="{StaticResource Faint}" FontSize="11" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </CheckBox>
+
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="FICHA"/>
+                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="150" VerticalScrollBarVisibility="Auto"/>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>
