@@ -108,6 +108,7 @@ public sealed class Profile : ObservableObject
     private bool _led1, _led2, _led3 = true, _led4, _led5;
     private bool _virtualXbox;
     private bool _rumbleToTriggers = true;
+    private int _cameraSensitivity = 100;
 
     public string Name { get => _name; set => Set(ref _name, value); }
 
@@ -136,6 +137,12 @@ public sealed class Profile : ObservableObject
     /// <summary>Convertir la vibracion del juego en vibracion dentro de los gatillos.</summary>
     public bool RumbleToTriggers { get => _rumbleToTriggers; set => Set(ref _rumbleToTriggers, value); }
 
+    /// <summary>
+    /// Sensibilidad del stick derecho (camara) en el control de Xbox virtual, 10-100 %.
+    /// 100 = tal cual sale del joystick.
+    /// </summary>
+    public int CameraSensitivity { get => _cameraSensitivity; set => Set(ref _cameraSensitivity, Math.Clamp(value, 10, 100)); }
+
     [JsonIgnore]
     public byte PlayerLedMask => (byte)((Led1 ? 1 : 0) | (Led2 ? 2 : 0) | (Led3 ? 4 : 0) | (Led4 ? 8 : 0) | (Led5 ? 16 : 0));
 
@@ -155,6 +162,7 @@ public sealed class Profile : ObservableObject
         Red = Red, Green = Green, Blue = Blue,
         Led1 = Led1, Led2 = Led2, Led3 = Led3, Led4 = Led4, Led5 = Led5,
         VirtualXbox = VirtualXbox, RumbleToTriggers = RumbleToTriggers,
+        CameraSensitivity = CameraSensitivity,
     };
 
     public override string ToString() => Name;

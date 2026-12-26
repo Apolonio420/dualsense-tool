@@ -109,7 +109,7 @@ public sealed class ControllerService : IDisposable
         if (state is { } s)
         {
             State = s;
-            _bridge?.Update(s);
+            _bridge?.Update(s, _applied?.CameraSensitivity ?? 100);
         }
 
         if (DateTime.UtcNow - _lastForegroundCheck > ForegroundPoll)
@@ -119,7 +119,10 @@ public sealed class ControllerService : IDisposable
             Previewing = string.Equals(fg, OwnProcessName, StringComparison.OrdinalIgnoreCase);
             // ForegroundProcess recuerda el ultimo juego aunque la herramienta pase adelante.
             if (fg is not null && !Previewing)
+            {
                 ForegroundProcess = fg;
+                _xboxGame = ForegroundApp.IsXboxGame();
+            }
         }
 
         Profile target;
@@ -129,11 +132,22 @@ public sealed class ControllerService : IDisposable
 
         ExpireStaleRumble();
 
-        if (!ReferenceEquals(target, _applied) || _profileDirty)
+        if (!ReferenceEquals(target, _applied) || _profileDirty || (!Previewing && WantsXbox(target) != _appliedXbox))
             Apply(target);
         else if (_triggersDirty || (NeedsKeepAlive(target) && DateTime.UtcNow - _lastSend > KeepAlive))
             ApplyTriggers(target);
     }
+
+    // El juego de adelante es de Xbox / Game Pass, y si el perfil aplicado pidio control virtual.
+    private bool _xboxGame;
+    private bool _appliedXbox;
+
+    /// <summary>
+    /// El perfil pide el control virtual, o el juego es de Xbox y todavia no tiene perfil propio:
+    /// esos juegos esperan un control de Xbox, asi que andan sin configurar nada.
+    /// </summary>
+    private bool WantsXbox(Profile profile) =>
+        profile.VirtualXbox || (_xboxGame && AutoSwitch && ReferenceEquals(profile, _store.General));
 
     /// <summary>
     /// Solo se reenvia cuando el perfil impone algo. Con los dos gatillos libres y sin control
@@ -184,8 +198,9 @@ public sealed class ControllerService : IDisposable
         // (otro juego, o el escritorio) se saca; hacer alt-tab hacia esta app no lo toca.
         if (!Previewing)
         {
-            if (profile.VirtualXbox && _bridge is null) StartBridge();
-            else if (!profile.VirtualXbox && _bridge is not null) StopBridge();
+            _appliedXbox = WantsXbox(profile);
+            if (_appliedXbox && _bridge is null) StartBridge();
+            else if (!_appliedXbox && _bridge is not null) StopBridge();
         }
 
         if (switched && _rumble != (0, 0))
@@ -205,7 +220,7 @@ public sealed class ControllerService : IDisposable
         _triggersDirty = false;
         _lastSend = DateTime.UtcNow;
         var (strong, weak) = _rumble;
-        bool fromRumble = profile.RumbleToTriggers && profile.VirtualXbox && _bridge is not null;
+        bool fromRumble = profile.RumbleToTriggers && WantsXbox(profile) && _bridge is not null;
 
         var left = fromRumble && strong >= 16 ? VirtualXboxBridge.RumbleEffect(strong) : profile.Left.ToEffect();
         var right = fromRumble && weak >= 16 ? VirtualXboxBridge.RumbleEffect(weak) : profile.Right.ToEffect();

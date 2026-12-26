@@ -48,6 +48,41 @@ public class ProtocolAndProfileTests
     public void ToAxis_maps_dualsense_bytes_to_xbox_axes(byte value, bool invert, short expected) =>
         Assert.Equal(expected, VirtualXboxBridge.ToAxis(value, invert));
 
+    [Theory]
+    [InlineData(32639, 100, 32639)]
+    [InlineData(32639, 50, 16319)]
+    [InlineData(short.MinValue, 50, -16384)]
+    [InlineData(0, 40, 0)]
+    public void Scale_reduces_the_axis_by_the_sensitivity(short axis, int percent, short expected) =>
+        Assert.Equal(expected, VirtualXboxBridge.Scale(axis, percent));
+
+    [Fact]
+    public void CameraSensitivity_defaults_to_full_and_is_clamped()
+    {
+        Assert.Equal(100, new Profile().CameraSensitivity);
+        Assert.Equal(10, new Profile { CameraSensitivity = 0 }.CameraSensitivity);
+        Assert.Equal(60, new Profile { CameraSensitivity = 60 }.Clone("copia").CameraSensitivity);
+    }
+
+    [Fact]
+    public void IsXboxGamePath_finds_the_game_config_above_the_executable()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "dstool-tests", Guid.NewGuid().ToString());
+        var bin = Path.Combine(root, "Juego", "Binaries", "WinGDK");
+        Directory.CreateDirectory(bin);
+        try
+        {
+            var exe = Path.Combine(bin, "Juego-WinGDK-Shipping.exe");
+            Assert.False(ForegroundApp.IsXboxGamePath(exe));
+            File.WriteAllText(Path.Combine(root, "MicrosoftGame.config"), "<Game/>");
+            Assert.True(ForegroundApp.IsXboxGamePath(exe));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void MatchesExecutable_ignores_case_extension_and_spaces()
     {

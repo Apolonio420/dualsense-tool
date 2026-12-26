@@ -390,7 +390,7 @@
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding VirtualXbox}" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Text="Control de Xbox virtual" FontFamily="{StaticResource Display}" FontSize="14"/>
-                                <TextBlock Text="Para juegos que no reconocen el DualSense" Foreground="{StaticResource Faint}" FontSize="11"/>
+                                <TextBlock Text="Los juegos de Xbox sin perfil ya lo usan solos" Foreground="{StaticResource Faint}" FontSize="11"/>
                             </StackPanel>
                         </CheckBox>
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding RumbleToTriggers}" Margin="0,0,0,26">
@@ -399,6 +399,14 @@
                                 <TextBlock Text="Lo que vibra el juego tambien se siente en L2 y R2" Foreground="{StaticResource Faint}" FontSize="11" TextWrapping="Wrap"/>
                             </StackPanel>
                         </CheckBox>
+
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="SENSIBILIDAD DE LA CAMARA"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                            <Slider AutomationProperties.Name="Sensibilidad de la camara" Minimum="10" Maximum="100" TickFrequency="5" LargeChange="5" SmallChange="5" Value="{Binding CameraSensitivity}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding CameraSensitivity, StringFormat={}{0}%}"/>
+                        </Grid>
+                        <TextBlock Text="Stick derecho, solo con el control de Xbox virtual" Foreground="{StaticResource Faint}" FontSize="11" Margin="0,2,0,26"/>
 
                         <TextBlock Style="{StaticResource Eyebrow}" Text="FICHA"/>
                         <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="150" VerticalScrollBarVisibility="Auto"/>

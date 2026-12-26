@@ -92,7 +92,8 @@ Profiles live in `%APPDATA%\DualSenseTool\profiles.json` (a JSON array). The **f
 | `Start`, `End` | Trigger travel zones 0-9 (0 = released, 9 = fully pressed). |
 | `Strength` | 1-8. |
 | `Frequency` | 1-255 Hz (only `Vibracion`). |
-| `VirtualXbox` | Create a virtual Xbox 360 pad while this profile is active. It is removed when a game profile without it becomes active (focusing the tool's own window does not add or remove it). |
+| `VirtualXbox` | Create a virtual Xbox 360 pad while this profile is active. It is removed when a game profile without it becomes active (focusing the tool's own window does not add or remove it). Xbox / Game Pass games without their own profile get it automatically, detected by `MicrosoftGame.config` in the game's folder. |
+| `CameraSensitivity` | 10-100 (default 100). Percentage of the right stick that reaches the virtual pad. |
 | `RumbleToTriggers` | Game rumble also vibrates L2 (strong motor) / R2 (weak motor). Needs `VirtualXbox`. |
 
 ## Part 2. Changing the code

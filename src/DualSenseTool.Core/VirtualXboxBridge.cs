@@ -59,15 +59,16 @@ public sealed class VirtualXboxBridge : IDisposable
     /// </summary>
     public event Action<byte, byte>? RumbleChanged;
 
-    public void Update(DualSenseState s)
+    /// <param name="cameraSensitivity">Porcentaje del recorrido del stick derecho que llega al juego.</param>
+    public void Update(DualSenseState s, int cameraSensitivity = 100)
     {
         foreach (var (from, to) in ButtonMap)
             _xbox.SetButtonState(to, s.IsPressed(from));
 
         _xbox.SetAxisValue(Xbox360Axis.LeftThumbX, ToAxis(s.LeftX));
         _xbox.SetAxisValue(Xbox360Axis.LeftThumbY, ToAxis(s.LeftY, invert: true));
-        _xbox.SetAxisValue(Xbox360Axis.RightThumbX, ToAxis(s.RightX));
-        _xbox.SetAxisValue(Xbox360Axis.RightThumbY, ToAxis(s.RightY, invert: true));
+        _xbox.SetAxisValue(Xbox360Axis.RightThumbX, Scale(ToAxis(s.RightX), cameraSensitivity));
+        _xbox.SetAxisValue(Xbox360Axis.RightThumbY, Scale(ToAxis(s.RightY, invert: true), cameraSensitivity));
         _xbox.SetSliderValue(Xbox360Slider.LeftTrigger, s.L2);
         _xbox.SetSliderValue(Xbox360Slider.RightTrigger, s.R2);
         _xbox.SubmitReport();
@@ -80,6 +81,8 @@ public sealed class VirtualXboxBridge : IDisposable
         if (invert) centered = -centered - 1;
         return (short)Math.Clamp(centered * 257, short.MinValue, short.MaxValue);
     }
+
+    internal static short Scale(short axis, int percent) => (short)(axis * Math.Clamp(percent, 0, 100) / 100);
 
     private void OnFeedback(object? sender, Xbox360FeedbackReceivedEventArgs e)
     {
