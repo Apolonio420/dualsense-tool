@@ -66,7 +66,12 @@ public sealed class ControllerService : IDisposable
     public Profile? ActiveProfile => _applied;
     public string? ForegroundProcess { get; private set; }
     public bool VirtualXboxActive => _bridge is not null;
-    public string? LastError { get; private set; }
+
+    // Cada aviso dura lo que dura su problema: el de conexion se borra cuando el joystick vuelve
+    // a responder, y el del control virtual cuando se pudo crear o ya no hace falta.
+    private volatile string? _connectionError;
+    private volatile string? _bridgeError;
+    public string? LastError => _connectionError ?? _bridgeError;
 
     public void Start() => _thread.Start();
 
@@ -85,12 +90,13 @@ public sealed class ControllerService : IDisposable
                 try
                 {
                     Tick();
+                    _connectionError = null;
                 }
                 catch (Exception ex)
                 {
                     // Desenchufado, timeout de escritura o cualquier otra falla: soltamos todo
                     // (gatillos libres si todavia se puede) y reintentamos.
-                    LastError = ex.Message;
+                    _connectionError = ex.Message;
                     Disconnect();
                     Thread.Sleep(ReconnectDelay);
                 }
@@ -199,6 +205,7 @@ public sealed class ControllerService : IDisposable
         if (!Previewing)
         {
             _appliedXbox = WantsXbox(profile);
+            if (!_appliedXbox) _bridgeError = null;
             if (_appliedXbox && _bridge is null) StartBridge();
             else if (!_appliedXbox && _bridge is not null) StopBridge();
         }
@@ -233,11 +240,12 @@ public sealed class ControllerService : IDisposable
         {
             _bridge = new VirtualXboxBridge(_pad!);
             _bridge.RumbleChanged += OnRumble;
+            _bridgeError = null;
         }
         catch (Exception ex)
         {
             // Sin driver ViGEmBus no hay control virtual, pero el resto sigue andando.
-            LastError = "No se pudo crear el control virtual: " + ex.Message;
+            _bridgeError = "No se pudo crear el control virtual: " + ex.Message;
             _bridge = null;
         }
     }
