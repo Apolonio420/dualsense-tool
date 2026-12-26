@@ -92,8 +92,22 @@ public sealed class DualSenseDevice : IDisposable
     /// <summary>Vibracion clasica: strong = motor izquierdo (grave), weak = derecho (agudo).</summary>
     public void SetRumble(byte strong, byte weak)
     {
-        lock (_writeLock) { _rumbleStrong = strong; _rumbleWeak = weak; Send(); }
+        lock (_writeLock)
+        {
+            // Un "apagar" solo hace falta si fuimos nosotros los que prendimos los motores.
+            if (strong == 0 && weak == 0 && !_rumbleOwned) return;
+            _rumbleStrong = strong; _rumbleWeak = weak;
+            _rumbleOwned = true;
+            Send();
+            if (strong == 0 && weak == 0) _rumbleOwned = false;
+        }
     }
+
+    // true mientras la vibracion que tiene el control la puso esta herramienta. Si no, los
+    // reportes no marcan los bits de vibracion y la que manda un juego con soporte nativo
+    // (Rocket League, por ejemplo) sigue intacta: antes cada reporte la pisaba con cero y,
+    // con el bucle de reconexion, se sentia como un tamborcito que arranca y frena.
+    private bool _rumbleOwned;
 
     /// <summary>Deja gatillos libres y apaga la vibracion.</summary>
     public void Reset()
@@ -105,6 +119,7 @@ public sealed class DualSenseDevice : IDisposable
             _rumbleStrong = 0;
             _rumbleWeak = 0;
             Send();
+            _rumbleOwned = false;
         }
     }
 
@@ -114,7 +129,7 @@ public sealed class DualSenseDevice : IDisposable
         var r = new byte[UsbOutputReportSize];
         r[0] = 0x02;
         // valid_flag0: bit0 vibracion compatible, bit1 haptica, bit2 gatillo der., bit3 gatillo izq.
-        r[1] = 0x01 | 0x02 | 0x04 | 0x08;
+        r[1] = (byte)(0x04 | 0x08 | (_rumbleOwned ? 0x01 | 0x02 : 0));
         // valid_flag1: bit2 barra de luz, bit4 LEDs de jugador
         r[2] = 0x04 | 0x10;
         r[3] = _rumbleWeak;
